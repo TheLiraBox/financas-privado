@@ -400,7 +400,7 @@ const busy=()=>!!document.activeElement?.matches('input:not([type=checkbox]):not
 const setStatus=t=>$('#status').textContent=t;
 $('#onb').hidden=false;document.body.style.overflow='hidden';
 window.render=render;
-function rAuth(s){const rec=FB.recovery;$('#who2').hidden=!s||rec;$('#login').hidden=!!s&&!rec;
+function rAuth(s){const rec=FB.recovery;$('#who2').hidden=!s||rec;$('#lgOut').hidden=!s||rec;$('#login').hidden=!!s&&!rec;
  if(!FB.configured){$('#login').hidden=false;$('#lgS').textContent='O app ainda não foi ligado ao banco de dados (config.js).';$('#lgGo').disabled=true;return}
  $('#lgE').hidden=rec;$('#lgE').required=!rec;$('#lgF').hidden=rec;$('#lgGo').textContent=rec?'Salvar nova senha':'Entrar';$('#lgP').placeholder=rec?'Nova senha (mín. 8 caracteres)':'Senha';$('#lgP').autocomplete=rec?'new-password':'current-password';
  if(s&&!rec)render()}
@@ -410,7 +410,7 @@ $('#login').addEventListener('submit',async e=>{e.preventDefault();const st=$('#
  catch(err){st.textContent=/invalid/i.test(err?.message||'')?'E-mail ou senha incorretos.':/rate|many/i.test(err?.message||'')?'Muitas tentativas. Esperem alguns minutos.':'Não consegui entrar. Confiram a internet.'}finally{b.disabled=false}});
 $('#lgF').onclick=async()=>{const em=$('#lgE').value.trim(),st=$('#lgS');if(!/^\S+@\S+\.\S+$/.test(em)){st.textContent='Escrevam o e-mail primeiro.';$('#lgE').focus();return}
  try{await FB.reset(em);st.textContent='Se o e-mail for de vocês, chega um link para criar uma senha nova.'}catch(e){st.textContent='Não consegui enviar agora. Tentem em alguns minutos.'}};
-const doOut=async()=>{if(!await ask('Sair desta conta?','Neste celular, o app volta a pedir e-mail e senha.'))return;toast('Saindo…');FB.signOut()};$('#logout').onclick=doOut;$('#logout2').onclick=doOut;
+const doOut=async()=>{if(!await ask('Sair desta conta?','Neste celular, o app volta a pedir e-mail e senha.'))return;toast('Saindo…');FB.signOut()};$('#logout').onclick=doOut;$('#lgOut').onclick=()=>{toast('Saindo…');FB.signOut()};$('#logout2').onclick=doOut;
 (async()=>{const q=new URLSearchParams(location.search);if(q.has('saiu'))history.replaceState(null,'','/');if(!q.has('share'))return;history.replaceState(null,'','/');
  while(!FB.ready||!FB.session||!S.cfgReady)await new Promise(r=>setTimeout(r,250));
  try{const c=await caches.open('fb-share'),fs=[];for(const k of await c.keys()){const r=await c.match(k),b=await r.blob(),nm=new URL(k.url).searchParams.get('name')||'comprovante';fs.push(new File([b],nm,{type:b.type}));await c.delete(k)}
