@@ -21,7 +21,7 @@
     async newPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error },
     async signOut() {
       try { await Promise.race([sb.auth.signOut({ scope: 'local' }), new Promise(r => setTimeout(r, 2500))]) } catch (e) {}
-      try { for (const k of Object.keys(localStorage)) if (k.startsWith('fb.auth') || k.startsWith('fb.img.') || /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k) } catch (e) {}
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('fb.auth') || /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k) } catch (e) {}
       try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('fb.auth')) sessionStorage.removeItem(k) } catch (e) {}
       location.replace('/?saiu=' + Date.now());
     },
