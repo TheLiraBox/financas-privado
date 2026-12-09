@@ -1,5 +1,5 @@
 /* Finance Book · service worker: app offline, comprovantes compartilhados. Nunca guarda dados do banco. */
-const V='fb-v1';
+const V='fb-v2';
 const SHELL=['/','/index.html','/app.js','/fb-cloud.js','/theme.js','/config.js','/fonts.css','/manifest.webmanifest','/vendor/supabase.js','/vendor/phosphor/style.css','/vendor/phosphor/Phosphor.woff2','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('fb-v')&&k!==V)await caches.delete(k);await self.clients.claim()})())});
