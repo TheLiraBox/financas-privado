@@ -410,8 +410,8 @@ $('#login').addEventListener('submit',async e=>{e.preventDefault();const st=$('#
  catch(err){st.textContent=/invalid/i.test(err?.message||'')?'E-mail ou senha incorretos.':/rate|many/i.test(err?.message||'')?'Muitas tentativas. Esperem alguns minutos.':'Não consegui entrar. Confiram a internet.'}finally{b.disabled=false}});
 $('#lgF').onclick=async()=>{const em=$('#lgE').value.trim(),st=$('#lgS');if(!/^\S+@\S+\.\S+$/.test(em)){st.textContent='Escrevam o e-mail primeiro.';$('#lgE').focus();return}
  try{await FB.reset(em);st.textContent='Se o e-mail for de vocês, chega um link para criar uma senha nova.'}catch(e){st.textContent='Não consegui enviar agora. Tentem em alguns minutos.'}};
-$('#logout').onclick=async()=>{if(await ask('Sair desta conta?','Neste celular, o app volta a pedir e-mail e senha.'))FB.signOut()};$('#logout2').onclick=()=>$('#logout').click();
-(async()=>{const q=new URLSearchParams(location.search);if(!q.has('share'))return;history.replaceState(null,'','/');
+const doOut=async()=>{if(!await ask('Sair desta conta?','Neste celular, o app volta a pedir e-mail e senha.'))return;toast('Saindo…');FB.signOut()};$('#logout').onclick=doOut;$('#logout2').onclick=doOut;
+(async()=>{const q=new URLSearchParams(location.search);if(q.has('saiu'))history.replaceState(null,'','/');if(!q.has('share'))return;history.replaceState(null,'','/');
  while(!FB.ready||!FB.session||!S.cfgReady)await new Promise(r=>setTimeout(r,250));
  try{const c=await caches.open('fb-share'),fs=[];for(const k of await c.keys()){const r=await c.match(k),b=await r.blob(),nm=new URL(k.url).searchParams.get('name')||'comprovante';fs.push(new File([b],nm,{type:b.type}));await c.delete(k)}
   if(!fs.length)return;if(S.me&&!$('#onb').hidden)setMe(S.me);handleFiles(fs)}catch(e){toast('Não consegui abrir o arquivo compartilhado')}})();
