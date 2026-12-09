@@ -42,7 +42,7 @@
     if (!sb || !session || !/^[\w.-]{4,80}$/.test(id)) return '';
     const u = urls.get(id); if (u) return u === 1 ? '' : u;
     urls.set(id, 1);
-    download(id).then(b => { urls.set(id, URL.createObjectURL(b)); rerender() }).catch(() => urls.delete(id));
+    download(id).then(b => { urls.set(id, URL.createObjectURL(b)); rerender() }).catch(() => {});
     return '';
   };
   const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
