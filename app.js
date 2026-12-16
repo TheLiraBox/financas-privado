@@ -80,11 +80,14 @@ function monthPlan(ym){const c=stats(ym,S.tx),used=new Set();let fix=0;
  const custo=fix+vari;return{custo,fix,vari,renda,pago,sobra:renda-pago}}
 function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const deco='<svg class="deco" viewBox="0 0 250 280" aria-hidden="true"><circle cx="170" cy="120" r="110" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="34"/><circle cx="170" cy="120" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="20"/></svg>';
- const inc=p=>S.tx.filter(t=>t.type==='in'&&t.person===p&&t.date.slice(0,7)===ym).reduce((a,t)=>a+ +t.amount,0);
+ const mT=S.tx.filter(t=>t.date.slice(0,7)===ym);
+ const inc=p=>{const L=mT.filter(t=>t.type==='in'&&t.person===p),got=L.reduce((a,t)=>a+ +t.amount,0),sal=+prof(p).salary||0;return got+(sal&&!L.some(t=>t.cat==='salario')?sal:0)};
+ const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null};
+ const spent=p=>mT.filter(t=>t.type==='out'&&(own(t.src)===p||(t.person===p&&!own(t.src)))).reduce((a,t)=>a+ +t.amount,0);
  const card=(p,name,small,smallV,label,val)=>`<div class="cc${p==='casal'?' photo':''}">${p==='casal'?'':deco}<div class="top"><div class="nm">${esc(name)}</div>${p==='casal'?'':av(p,44)}</div><div class="mid"><i class="ph ph-contactless-payment"></i><span>${esc(mn)}</span></div><div class="bot"><div><small>${esc(small)}</small><b class="num">${smallV}</b></div><div style="text-align:right"><small>${esc(label)}</small><span class="bv num"><button class="eye" data-eye aria-label="${S.hide?'Mostrar valores':'Esconder valores'}"><i class="ph ph-${S.hide?'eye-slash':'eye'}"></i></button>${val}</span></div></div></div>`;
  const mp=monthPlan(ym);
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
- $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Gastos do casal',mv(mp.custo),'Sobra do mês',mv(mp.sobra))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
+ $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Gastos do casal',mv(mp.custo),'Sobra do mês',mv(mp.sobra))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(spent(p)))).join('');
  $('#cdots').innerHTML=[0,1,2].map(i=>`<button type="button" data-card="${i}" class="${i===S.card?'on':''}" aria-label="Cartão ${i+1} de 3" aria-current="${i===S.card}"></button>`).join('');cNavSync()}
 const paidBtn=(s,ym,sh)=>{const on=!!(S.cfg.paid||{})[s.id+'|'+ym];return`<button type="button" class="paidb${on?' on':''}" data-paid="${esc(s.id)}|${ym}" aria-pressed="${on}" aria-label="${on?'Desfazer pagamento de ':'Marcar como paga: '}${esc(s.name)}"><i class="ph ph-${on?'check-circle':'circle'}"></i>${on?'Paga · desfazer':sh?'Já paguei':'Marcar como paga'}</button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.paid,P=S.cfg.paid||(S.cfg.paid={});
