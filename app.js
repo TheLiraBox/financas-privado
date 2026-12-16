@@ -95,7 +95,7 @@ function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const mT=S.tx.filter(t=>t.date.slice(0,7)===ym);
  const inc=p=>{const L=mT.filter(t=>t.type==='in'&&t.person===p),got=L.reduce((a,t)=>a+ +t.amount,0),sal=+prof(p).salary||0;return got+(sal&&!L.some(t=>t.cat==='salario')?sal:0)};
  const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null};
- const spent=p=>mT.filter(t=>t.type==='out'&&(own(t.src)===p||(t.person===p&&!own(t.src)))).reduce((a,t)=>a+ +t.amount,0);
+ const PI=planItems(ym),hasFat=id=>subs().some(sb=>isFatura(sb)&&sb.src===id&&sb.cycle!=='anual'),spent=p=>PI.filter(x=>own(x.src)===p&&(hasFat(x.src)||!x.virt||x.fat)).reduce((a,x)=>a+x.amount,0);
  const card=(p,name,small,smallV,label,val)=>`<div class="cc${p==='casal'?' photo':''}">${p==='casal'?'':deco}<div class="top"><div class="nm">${esc(name)}</div>${p==='casal'?'':av(p,44)}</div><div class="mid"><i class="ph ph-contactless-payment"></i><span>${esc(mn)}</span></div><div class="bot"><div><small>${esc(small)}</small><b class="num">${smallV}</b></div><div style="text-align:right"><small>${esc(label)}</small><span class="bv num"><button class="eye" data-eye aria-label="${S.hide?'Mostrar valores':'Esconder valores'}"><i class="ph ph-${S.hide?'eye-slash':'eye'}"></i></button>${val}</span></div></div></div>`;
  const mp=monthPlan(ym);
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
