@@ -62,6 +62,12 @@ const amtH=n=>S.hide?'<small>R$</small>•••':`<small>R$</small>${(+n||0).to
 const pctPill=(a,b,goodDown)=>{const d=delta(a,b);if(d===null||!isFinite(d))return'';const up=d>=0,good=goodDown?!up:up;return`<span class="pill ${good?'':'dn'}">${up?'+':'−'}${Math.abs(Math.round(d*100))}%</span>`};
 const lastDay=ym=>new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
 const dueDate=(ym,day)=>ym+'-'+pad(Math.min(day,lastDay(ym)));
+const isoD=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());
+const HOL={};function holidays(y){if(HOL[y])return HOL[y];const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1,E=new Date(y,mo-1,da),off=n=>{const x=new Date(E);x.setDate(x.getDate()+n);return isoD(x)};
+ return HOL[y]=new Set(['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'].map(md=>y+'-'+md).concat([off(-48),off(-47),off(-2),off(60)]))}
+const isBiz=ds=>{const x=new Date(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8));return x.getDay()%6!==0&&!holidays(x.getFullYear()).has(ds)};
+function nextBiz(ds){const x=new Date(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8));for(let n=0;n<10&&!isBiz(isoD(x));n++)x.setDate(x.getDate()+1);return isoD(x)}
+const billDue=(ym,day)=>nextBiz(dueDate(ym,day));
 const fdl=d=>(+d.slice(8))+' '+MS[+d.slice(5,7)-1];
 
 /* início */
@@ -73,7 +79,7 @@ function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
  $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Recebido',mv(c.in),'Sobra do mês',mv(sob))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
  $('#cdots').innerHTML=[0,1,2].map(i=>`<span class="${i===S.card?'on':''}"></span>`).join('')}
-function nextDue(){const L=subs().filter(s=>s.cycle!=='anual'&&+s.day>0).map(s=>({s,d:dueDate(S.month,+s.day),h:subHit(s,S.month)})).filter(x=>!x.h).sort((a,b)=>a.d.localeCompare(b.d));return L}
+function nextDue(){const L=subs().filter(s=>s.cycle!=='anual'&&+s.day>0).map(s=>({s,d:billDue(S.month,+s.day),h:subHit(s,S.month)})).filter(x=>!x.h).sort((a,b)=>a.d.localeCompare(b.d));return L}
 function dueTxt(d){if(S.month!==TODAY.slice(0,7))return S.month<TODAY.slice(0,7)?['não encontrada','dn']:['dia '+(+d.slice(8)),'sf'];const n=Math.round((new Date(d+'T12:00')-new Date(TODAY+'T12:00'))/864e5);return n<0?['atrasada','dn']:n===0?['vence hoje','wr']:n<=3?['vence em '+n+(n>1?' dias':' dia'),'wr']:['vence dia '+(+d.slice(8)),'sf']}
 function rInicio(){const c=stats(S.month,S.tx),p=stats(addM(S.month,-1),S.tx),mn=ML[+S.month.slice(5)-1];
  rCards();$('#onbNote').hidden=S.tx.length>0||subs().length>0;
@@ -120,7 +126,7 @@ $('#lmore').addEventListener('click',e=>{if(e.target.id==='more'){S.lim=1e9;rHis
 
 /* agenda */
 function monthEvents(ym){const E=[],cm=TODAY.slice(0,7);
- for(const s of subs()){if(s.cycle==='anual'||!(+s.day>0))continue;const d=dueDate(ym,+s.day),h=subHit(s,ym);const st=h?'ok':(ym<cm||(ym===cm&&d<TODAY))?'late':'due';E.push({d,type:st,name:s.name,value:h?h.amount:+s.value||0,s,h,icon:s.kind==='conta'?'contas':'assinaturas'})}
+ for(const s of subs()){if(s.cycle==='anual'||!(+s.day>0))continue;for(const bm of [addM(ym,-1),ym]){const d=billDue(bm,+s.day);if(d.slice(0,7)!==ym)continue;const h=subHit(s,bm),orig=dueDate(bm,+s.day);const st=h?'ok':d<TODAY?'late':'due';E.push({d,type:st,name:s.name+(orig!==d?' (adiado de '+fdate(orig)+')':''),value:h?h.amount:+s.value||0,s,h,icon:s.kind==='conta'?'contas':'assinaturas'})}}
  for(const p of ['p1','p2']){const pr=prof(p);if(!(+pr.payday>0))continue;const d=dueDate(ym,+pr.payday),got=S.tx.find(t=>t.type==='in'&&t.person===p&&t.cat==='salario'&&t.date.slice(0,7)===ym);E.push({d,type:'in',name:'Salário de '+pName(p),value:got?got.amount:+pr.salary||0,got,icon:'salario',p})}
  return E.sort((a,b)=>a.d.localeCompare(b.d))}
 function rAgenda(){const ym=S.month,E=monthEvents(ym),ld=lastDay(ym),first=new Date(+ym.slice(0,4),+ym.slice(5)-1,1).getDay();if(S.sel.slice(0,7)!==ym)S.sel=ym===TODAY.slice(0,7)?TODAY:ym+'-01';
@@ -136,7 +142,7 @@ function rAgenda(){const ym=S.month,E=monthEvents(ym),ld=lastDay(ym),first=new D
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){S.sel=b.dataset.d;rAgenda()}});
 function rFix(){const L=subs().map((s,i)=>[s,i]).sort((a,b)=>(+a[0].day||40)-(+b[0].day||40)),m=subs().reduce((a,s)=>a+perMonth(s),0);$('#fxTot').textContent=mv(m)+'/mês';
  const f=$('#subF');f.person.innerHTML=perOpts(f.person.value||'casal');f.src.innerHTML=srcOpts(f.src.value||(S.cfg.sources.find(s=>s.kind==='cartao')||{}).id);
- $('#fxList').innerHTML=L.length?L.map(([s,i])=>{const h=subHit(s,S.month),d=+s.day||0,st=h?['paga','sf']:s.cycle==='anual'?['anual','sf']:d?dueTxt(dueDate(S.month,d)):['sem dia','sf'];
+ $('#fxList').innerHTML=L.length?L.map(([s,i])=>{const h=subHit(s,S.month),d=+s.day||0,st=h?['paga','sf']:s.cycle==='anual'?['anual','sf']:d?dueTxt(billDue(S.month,d)):['sem dia','sf'];
   return`<details class="fx"><summary><div class="txr">${icoTile(s.kind==='conta'?'contas':'assinaturas')}<div class="d"><b>${esc(s.name)}</b><span>${s.kind==='conta'?'Conta fixa':'Assinatura'}${d?' · dia '+d:''}${s.cycle==='anual'?' · anual':''}</span></div><div class="v num">${mvc(s.value)}<span class="pill ${st[1]}">${st[0]}</span></div></div></summary>
   <div class="fxed"><label>Nome<input class="s" data-k="subs.${i}.name" value="${esc(s.name)}"></label><label>Valor<input class="s" data-k="subs.${i}.value" inputmode="decimal" value="${(+s.value||0).toFixed(2).replace('.',',')}"></label><label>Dia<input class="s" data-k="subs.${i}.day" inputmode="numeric" value="${d||''}"></label><label>Tipo<select class="s" data-k="subs.${i}.kind">${opt([['conta','Conta fixa'],['assinatura','Assinatura']],s.kind||'assinatura')}</select></label><label>Ciclo<select class="s" data-k="subs.${i}.cycle">${opt([['mensal','Mensal'],['anual','Anual']],s.cycle)}</select></label><label>Onde<select class="s" data-k="subs.${i}.src">${srcOpts(s.src)}</select></label><button class="del" data-rmsub="${i}" style="grid-column:1/-1">Remover</button></div></details>`}).join(''):'<p class="empty">Nada cadastrado ainda. Usem o campo abaixo: aluguel, luz, internet, streaming…</p>';
  const sg=subSuggest();$('#subSug').innerHTML=sg.length?'<h3 style="margin:18px 0 4px;font-size:14px">Parecem contas fixas</h3>'+sg.map((x,i)=>`<div class="sug"><span class="small">${esc(x.last.desc)} <span class="mute num">${mvc(x.last.amount)} · ${x.n} meses</span></span><button class="okb" data-sug="${i}">Adicionar</button></div>`).join(''):'';S.sug=sg}
@@ -359,11 +365,12 @@ $('#v-agenda').addEventListener('click',async e=>{const r=e.target.closest('[dat
 /* lembretes no Google Agenda */
 const GC='Google Calendar';
 const rrule=d=>d>28?`RRULE:FREQ=MONTHLY;BYMONTHDAY=${Array.from({length:d-27},(_,k)=>28+k).join(',')};BYSETPOS=-1`:`RRULE:FREQ=MONTHLY;BYMONTHDAY=${d}`;
-function nextOcc(d){let ym=TODAY.slice(0,7);let dt=dueDate(ym,d);if(dt<TODAY){ym=addM(ym,1);dt=dueDate(ym,d)}return dt}
-function reminderItems(){const it=[];for(const s of subs())if(s.cycle!=='anual'&&+s.day>0)it.push({key:'s:'+s.id,obj:s,title:`Vence: ${s.name}`,day:+s.day,sig:s.name+'|'+s.day+'|'+s.value,desc:`Valor previsto: ${brl(s.value)}. Depois de pagar, mandem o comprovante no Finance Book.`});
+function nextOcc(d,bill){const f=bill?billDue:dueDate;let ym=TODAY.slice(0,7);let dt=f(ym,d);if(dt<TODAY){ym=addM(ym,1);dt=f(ym,d)}return dt}
+const rruleBill=d=>d<=26?`RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYMONTHDAY=${d},${d+1},${d+2};BYSETPOS=1`:rrule(d);
+function reminderItems(){const it=[];for(const s of subs())if(s.cycle!=='anual'&&+s.day>0)it.push({key:'s:'+s.id,obj:s,bill:true,title:`Vence: ${s.name}`,day:+s.day,sig:s.name+'|'+s.day+'|'+s.value+'|du',desc:`Valor previsto: ${brl(s.value)}. Depois de pagar, mandem o comprovante no Finance Book.`});
  for(const p of ['p1','p2']){const pr=prof(p);if(+pr.payday>0)it.push({key:'p:'+p,title:`Dia do salário: ${pName(p)}`,day:+pr.payday,sig:p+'|'+pr.payday+'|'+pr.salary,desc:'Lembrete do Finance Book.'})}return it}
 const gcalStore=()=>S.cfg.gcal||(S.cfg.gcal={});
-function gcalUrl(x){const d=nextOcc(x.day).replace(/-/g,''),emails=['p1','p2'].map(p=>prof(p).email).filter(Boolean),q=new URLSearchParams({action:'TEMPLATE',text:x.title,details:x.desc,dates:`${d}T090000/${d}T091500`,ctz:'America/Sao_Paulo',recur:rrule(x.day)});if(emails.length)q.set('add',emails.join(','));return'https://calendar.google.com/calendar/render?'+q}
+function gcalUrl(x){const d=nextOcc(x.day,x.bill).replace(/-/g,''),emails=['p1','p2'].map(p=>prof(p).email).filter(Boolean),q=new URLSearchParams({action:'TEMPLATE',text:x.title,details:x.desc,dates:`${d}T090000/${d}T091500`,ctz:'America/Sao_Paulo',recur:x.bill?rruleBill(x.day):rrule(x.day)});if(emails.length)q.set('add',emails.join(','));return'https://calendar.google.com/calendar/render?'+q}
 function rGcalBtn(){const it=reminderItems(),G=gcalStore();$('#gcalList').innerHTML=it.length?it.map(x=>{const done=G[x.key]?.sig===x.sig;return`<a class="ev" href="${esc(gcalUrl(x))}" target="_blank" rel="noopener noreferrer" data-gk="${esc(x.key)}" data-sig="${esc(x.sig)}" style="text-decoration:none;color:inherit"><span class="ico" style="background:var(--soft);color:var(--chip)"><i class="ph ph-${done?'check-circle':'calendar-plus'}"></i></span><div class="d"><b>${esc(x.title)}</b><small class="mute">Todo dia ${x.day}${done?' · já no Agenda':' · tocar para adicionar'}</small></div></a>`}).join(''):'<p class="small mute" style="margin:0">Cadastrem contas fixas ou salários para criar os lembretes.</p>'}
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-gk]');if(!a)return;gcalStore()[a.dataset.gk]={sig:a.dataset.sig};saveCfg();setTimeout(rGcalBtn,400)});
 
