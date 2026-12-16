@@ -415,7 +415,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hid
 /* navegação e render */
 const VIEWS=['inicio','agenda','analises','perfil','historico'];
 const cur=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)?h:'inicio'};
-function render(){const v=cur();$('#mLbl').textContent=mShort(S.month)+' '+S.month.slice(0,4);$$('[data-view]').forEach(s=>s.hidden=s.id!=='v-'+v);
+function spPaint(d){const T=$('#spT');if(!T)return;if(!d){T.textContent='Gastos do mês';$('#spS').textContent='Tudo num lugar só';$('#spV').textContent='R$ 0';$('#spN').textContent='Com aviso no celular';return}
+ T.textContent='Gastos de '+d.mes;$('#spS').textContent='Atualizado '+(d.dia===TODAY?'hoje':'em '+fdate(d.dia))+' às '+d.hora;$('#spV').textContent=mv(d.out);$('#spN').textContent=d.next||'Tudo pago neste mês'}
+function rSplash(){if(!FB.session||!S.cfgReady)return;const ym=TODAY.slice(0,7),c=stats(ym,S.tx);
+ const nx=subs().filter(s=>s.cycle!=='anual'&&+s.day>0).map(s=>({s,d:billDue(ym,+s.day)})).filter(x=>!subHit(x.s,ym)).sort((a,b)=>a.d.localeCompare(b.d))[0];
+ const now=new Date(),d={mes:ML[+ym.slice(5)-1].toLowerCase(),out:c.out||0,dia:TODAY,hora:pad(now.getHours())+':'+pad(now.getMinutes()),next:nx?nx.s.name+' · '+fdl(nx.d)+' · '+mv(+nx.s.value||0):''};
+ spPaint(d);try{localStorage.setItem('fb.splash',JSON.stringify(d))}catch(e){}}
+function render(){try{rSplash()}catch(e){}const v=cur();$('#mLbl').textContent=mShort(S.month)+' '+S.month.slice(0,4);$$('[data-view]').forEach(s=>s.hidden=s.id!=='v-'+v);
  $$('.ni').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(v==='historico'?'inicio':v)));
  $('#meBtn').innerHTML=av(S.me||'p1',48);rTheme();$('#bellDot').hidden=!alerts().length;
  $$('#onb [data-me]').forEach(b=>{b.innerHTML=av(b.dataset.me,32)+'Sou '+esc(pName(b.dataset.me));b.classList.toggle('last',S.me===b.dataset.me)});
@@ -427,7 +433,7 @@ const busy=()=>!!document.activeElement?.matches('input:not([type=checkbox]):not
 const setStatus=t=>$('#status').textContent=t;
 $('#onb').hidden=false;document.body.style.overflow='hidden';
 window.render=render;
-function rAuth(s){const rec=FB.recovery;$('#who2').hidden=!s||rec;$('#lgOut').hidden=!s||rec;$('#login').hidden=!!s&&!rec;
+function rAuth(s){if(s&&!FB.recovery){let d=null;try{d=JSON.parse(localStorage.getItem('fb.splash')||'null')}catch(e){}spPaint(d)}else spPaint(null);const rec=FB.recovery;$('#who2').hidden=!s||rec;$('#lgOut').hidden=!s||rec;$('#login').hidden=!!s&&!rec;
  if(!FB.configured){$('#login').hidden=false;$('#lgS').textContent='O app ainda não foi ligado ao banco de dados (config.js).';$('#lgGo').disabled=true;return}
  $('#lgE').hidden=rec;$('#lgE').required=!rec;$('#lgF').hidden=rec;$('#lgGo').textContent=rec?'Salvar nova senha':'Entrar';$('#lgP').placeholder=rec?'Nova senha (mín. 8 caracteres)':'Senha';$('#lgP').autocomplete=rec?'new-password':'current-password';
  if(s&&!rec)render()}
