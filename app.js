@@ -150,14 +150,21 @@ function rFix(){const L=subs().map((s,i)=>[s,i]).sort((a,b)=>(+a[0].day||40)-(+b
 /* análises */
 function rAnalises(){const c=stats(S.month,S.tx),p=stats(addM(S.month,-1),S.tx),mn=ML[+S.month.slice(5)-1];
  $('#anM').textContent=mn;$('#anAmt').innerHTML=amtH(c.out)+(c.items.length?pctPill(c.out,p.out,true):'');
- const E=Object.entries(c.cats).sort((a,b)=>b[1]-a[1]),tot=c.out||0;
+ const by=['cat','src','pers'].includes(S.anBy)?S.anBy:'cat',Ec=Object.entries(c.cats).sort((a,b)=>b[1]-a[1]),tot=c.out||0;
+ $$('[data-anby]').forEach(x=>{x.classList.toggle('on',x.dataset.anby===by);x.setAttribute('aria-pressed',x.dataset.anby===by)});
+ const SP=['#b8925e','#4a4f55','#8a6d47','#9aa0a6','#d9bf94','#2f3236','#6b7076','#c9a878'],sIdx=id=>{const i=S.cfg.sources.findIndex(s=>s.id===id);return i<0?S.cfg.sources.length:i};
+ const E=by==='cat'?Ec:Object.entries(by==='src'?c.src:c.pers).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+ const colF=by==='cat'?colOf:by==='src'?(id=>SP[sIdx(id)%SP.length]):(id=>PCOL[id]||'#9aa0a6');
+ const nameF=by==='cat'?(id=>catOf(id).name):by==='src'?(id=>srcOf(id).name):(id=>id==='casal'?'Casal':pName(id));
+ const icoF=by==='cat'?(id=>icoTile(id)):by==='src'?(id=>{const k=srcOf(id).kind==='cartao',cl=colF(id);return`<span class="ico" style="background:${cl}22;color:${cl}"><i class="ph ph-${k?'credit-card':'bank'}"></i></span>`}):(id=>av(id,34));
+ const unit=by==='cat'?['categoria','categorias']:by==='src'?['cartão ou conta','cartões e contas']:['pessoa','pessoas'];
  let a0=-Math.PI/2,arcs='';const R=96,r=64,C=112;
  if(tot){E.forEach(([id,v])=>{const a1=a0+v/tot*Math.PI*2-(E.length>1?.03:0),lg=(a1-a0)>Math.PI?1:0,P=(rad,ang)=>[C+rad*Math.cos(ang),C+rad*Math.sin(ang)].map(n=>n.toFixed(2)).join(' ');
-  arcs+=E.length===1?`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${colOf(id)}" stroke-width="${R-r}"/>`:`<path d="M${P(R,a0)} A${R} ${R} 0 ${lg} 1 ${P(R,a1)} L${P(r,a1)} A${r} ${r} 0 ${lg} 0 ${P(r,a0)}Z" fill="${colOf(id)}"/>`;a0=a1+(E.length>1?.03:0)})}
+  arcs+=E.length===1?`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${colF(id)}" stroke-width="${R-r}"/>`:`<path d="M${P(R,a0)} A${R} ${R} 0 ${lg} 1 ${P(R,a1)} L${P(r,a1)} A${r} ${r} 0 ${lg} 0 ${P(r,a0)}Z" fill="${colF(id)}"/>`;a0=a1+(E.length>1?.03:0)})}
  else arcs=`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="var(--soft)" stroke-width="${R-r}"/>`;
- $('#donut').innerHTML=`<svg viewBox="0 0 224 224" role="img" aria-label="Gastos por categoria">${arcs}<text x="112" y="106" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">${E.length} categoria${E.length===1?'':'s'}</text><text x="112" y="128" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">${esc(mv(tot))}</text></svg>`;
- $('#anLeg').innerHTML=E.length?E.map(([id,v])=>`<div class="lg">${icoTile(id)}<span class="n">${esc(catOf(id).name)}<br><span class="p">${Math.round(v/tot*100)}% dos gastos</span></span><b class="num">${mvc(v)}</b></div>`).join(''):'<p class="empty">Sem gastos neste mês.</p>';
- const d=delta(c.out,p.out);$('#anNote').innerHTML=c.items.length&&d!==null&&isFinite(d)?(d<=0?`<i class="ph ph-medal-military"></i><div><b>Parabéns!</b><div class="sub">Vocês gastaram ${Math.abs(Math.round(d*100))}% menos que em ${ML[+addM(S.month,-1).slice(5)-1]}.</div></div>`:`<i class="ph ph-warning-circle" style="color:var(--down)"></i><div><b>Atenção aos gastos</b><div class="sub">${Math.round(d*100)}% acima de ${ML[+addM(S.month,-1).slice(5)-1]}. A maior fatia foi ${esc((catOf((E[0]||[])[0]).name||'').toLowerCase())}.</div></div>`):`<i class="ph ph-info"></i><div><b>Comparação mensal</b><div class="sub">Aparece quando houver dois meses com lançamentos.</div></div>`;
+ $('#donut').innerHTML=`<svg viewBox="0 0 224 224" role="img" aria-label="Gastos por ${unit[0]}">${arcs}<text x="112" y="106" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">${E.length} ${E.length===1?unit[0]:unit[1]}</text><text x="112" y="128" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">${esc(mv(tot))}</text></svg>`;
+ $('#anLeg').innerHTML=E.length?E.map(([id,v])=>`<div class="lg">${icoF(id)}<span class="n">${esc(nameF(id))}<br><span class="p">${Math.round(v/tot*100)}% dos gastos</span></span><b class="num">${mvc(v)}</b></div>`).join(''):'<p class="empty">Sem gastos neste mês.</p>';
+ const d=delta(c.out,p.out);$('#anNote').innerHTML=c.items.length&&d!==null&&isFinite(d)?(d<=0?`<i class="ph ph-medal-military"></i><div><b>Parabéns!</b><div class="sub">Vocês gastaram ${Math.abs(Math.round(d*100))}% menos que em ${ML[+addM(S.month,-1).slice(5)-1]}.</div></div>`:`<i class="ph ph-warning-circle" style="color:var(--down)"></i><div><b>Atenção aos gastos</b><div class="sub">${Math.round(d*100)}% acima de ${ML[+addM(S.month,-1).slice(5)-1]}. A maior fatia foi ${esc((catOf((Ec[0]||[])[0]).name||'').toLowerCase())}.</div></div>`):`<i class="ph ph-info"></i><div><b>Comparação mensal</b><div class="sub">Aparece quando houver dois meses com lançamentos.</div></div>`;
  $('#anIn').innerHTML=amtH(c.in)+(c.items.length?pctPill(c.in,p.in,false):'');$('#anOut').innerHTML=amtH(c.out)+(c.items.length?pctPill(c.out,p.out,true):'');$('#anInv').innerHTML=amtH(c.inv);
  const sob=c.in-c.out-c.inv,rate=c.in?Math.max(0,Math.min(1,sob/c.in)):0,L=2*Math.PI*22;
  $('#anRing').innerHTML=`<svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="22" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="7"/><circle cx="28" cy="28" r="22" fill="none" stroke="#e3c99d" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(L*rate).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 28 28)"/><text x="28" y="32" text-anchor="middle" font-size="12" fill="#fff">${Math.round(rate*100)}%</text></svg><div class="sub" style="margin:0">${S.hide?'•••':esc(brl0(sob))}<br>da renda ficou</div>`;
@@ -203,6 +210,8 @@ function rTheme(){const e=effTheme(),b=$('#themeBtn');b.innerHTML=`<i class="ph 
 function setTheme(t){try{localStorage.setItem('fb.theme',t)}catch(e){}const r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-fb',t);else r.removeAttribute('data-fb');rTheme();drawBars()}
 $('#themeBtn').onclick=()=>setTheme(effTheme()==='dark'?'light':'dark');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tset]');if(b)setTheme(b.dataset.tset)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-anby]');if(!b)return;S.anBy=b.dataset.anby;try{localStorage.setItem('fb.anby',S.anBy)}catch(x){}rAnalises()});
+try{S.anBy=localStorage.getItem('fb.anby')||'cat'}catch(x){}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rTheme)}catch(e){}
 const themeObs=new MutationObserver(rTheme);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 

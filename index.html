@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/vendor/phosphor/style.css">
-<script src="/theme.js?v=10"></script>
-<script src="/config.js?v=10"></script>
+<script src="/theme.js?v=11"></script>
+<script src="/config.js?v=11"></script>
 <script src="/vendor/supabase.js"></script>
 <style>
 /* VOICE: a calm, friendly digital-bank app for two people; clear money, no jargon.
@@ -202,6 +202,7 @@ details.fx{border-top:1px solid var(--line)}details.fx:first-of-type{border-top:
 <section id="v-analises" data-view hidden>
  <div class="ph-hd"><a href="#inicio" aria-label="Voltar"><i class="ph ph-caret-left"></i></a><h1>Análises</h1><span></span></div>
  <div style="text-align:center"><span class="small" style="font-weight:600">Gastos do mês</span> <span class="chipS" id="anM"></span><div class="big num" id="anAmt"></div></div>
+ <div class="seg" id="anBy" role="group" aria-label="Separar gastos por" style="margin:14px 0 4px"><button data-anby="cat"><i class="ph ph-squares-four"></i>Categoria</button><button data-anby="src"><i class="ph ph-credit-card"></i>Cartão</button><button data-anby="pers"><i class="ph ph-users"></i>Pessoa</button></div>
  <div class="donut" id="donut"></div>
  <div class="tile" id="anLeg"></div>
  <div class="tile sec note" id="anNote"></div>
@@ -384,7 +385,7 @@ tr.dup td{opacity:.45}.scroll{overflow-x:auto}
 <div id="toast" hidden></div>
 <div id="modal" hidden><div><h3 id="mt"></h3><p id="mb" class="mute"></p><input class="s" id="mi" hidden><div class="acts"><button class="btn ghost" id="mno">Cancelar</button><button class="btn pri" id="myes">Confirmar</button></div></div></div>
 
-<script src="/fb-cloud.js?v=10"></script>
-<script src="/app.js?v=10"></script>
+<script src="/fb-cloud.js?v=11"></script>
+<script src="/app.js?v=11"></script>
 </body>
 </html>
