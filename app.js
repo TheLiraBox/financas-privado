@@ -77,10 +77,11 @@ const subCat=s=>s.cat&&catOf(s.cat).id===s.cat?s.cat:((SUBCAT.find(([re])=>re.te
 const STOPW=new Set(['cartao','credito','de','do','da','dos','das','e','visa','master','mastercard','elo','black','gold','platinum']);
 const cardWords=c=>{const pn=['p1','p2'].flatMap(p=>norm(prof(p).full||pName(p)).split(/\s+/));return norm(c.name).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!STOPW.has(w)&&!pn.includes(w))};
 const isFatura=s=>{if(!isCard(s.src))return false;if(s.kind==='fatura')return true;const n=norm(s.name);if(/fatura|cartao/.test(n))return true;const w=cardWords(S.cfg.sources.find(x=>x.id===s.src)||{name:''});return w.length>0&&w.every(x=>n.includes(x))};
+function cardTarget(c,ym){const m=+((c.spent||{})[ym])||0;if(m>0)return m;const f=subs().find(sb=>isFatura(sb)&&sb.src===c.id&&sb.cycle!=='anual');return f?(+f.value||0):null}
 function planItems(ym){const out=[];
  for(const t of S.tx){if(!t.date||t.date.slice(0,7)!==ym||t.type!=='out'||catOf(t.cat).group==='futuro')continue;out.push({amount:+t.amount||0,cat:t.cat,person:t.person,src:t.src})}
  for(const sb of subs()){if(isFatura(sb)||subHitTx(sb,ym))continue;const v=perMonth(sb);if(v>0)out.push({amount:v,cat:subCat(sb),person:isCard(sb.src)?'casal':(sb.person||'casal'),src:sb.src||'',virt:true})}
- for(const sb of subs().filter(isFatura)){if(sb.cycle==='anual')continue;const fat=+sb.value||0,on=out.filter(x=>x.src===sb.src).reduce((a,x)=>a+x.amount,0),rem=fat-on;if(rem>.5)out.push({amount:rem,cat:'outros',person:'casal',src:sb.src,virt:true,fat:true})}
+ for(const c of S.cfg.sources){if(c.kind!=='cartao')continue;const tg=cardTarget(c,ym);if(tg==null)continue;const on=out.filter(x=>x.src===c.id).reduce((a,x)=>a+x.amount,0),rem=tg-on;if(rem>.5)out.push({amount:rem,cat:'outros',person:'casal',src:c.id,virt:true,fat:true})}
  return out}
 function planAgg(ym){const r={out:0,cats:{},pers:{},src:{}};for(const x of planItems(ym)){r.out+=x.amount;r.cats[x.cat]=(r.cats[x.cat]||0)+x.amount;r.pers[x.person||'casal']=(r.pers[x.person||'casal']||0)+x.amount;r.src[x.src||'']=(r.src[x.src||'']||0)+x.amount}return r}
 function cardLimit(c,ym){const lim=parseBR(String(c.limit||''))||0;if(!lim)return null;const end=ym+'-31',fut=S.tx.filter(t=>t.type==='out'&&t.src===c.id&&t.date>end).reduce((a,t)=>a+ +t.amount,0),used=(planAgg(ym).src[c.id]||0)+fut;return{lim,used,free:lim-used}}
@@ -90,7 +91,28 @@ function monthPlan(ym){const c=stats(ym,S.tx),used=new Set();let fix=0;
  let renda=c.in||0;for(const p of ['p1','p2']){const sal=+prof(p).salary||0;if(sal&&!S.tx.some(t=>t.type==='in'&&t.person===p&&t.cat==='salario'&&t.date.slice(0,7)===ym))renda+=sal}
  let pago=c.out||0;for(const sb of subs()){const m=(S.cfg.paid||{})[sb.id+'|'+ym];if(m&&!subHitTx(sb,ym))pago+=+sb.value||0}
  const custo=planAgg(ym).out;return{custo,fix,vari,renda,pago,sobra:renda-pago}}
-function cardSpent(p,ym){const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null},hasFat=id=>subs().some(sb=>isFatura(sb)&&sb.src===id&&sb.cycle!=='anual');
+/* cartões de crédito */
+const cards=()=>S.cfg.sources.filter(x=>x.kind==='cartao');
+const cardBank=c=>{const n=norm(c.name);return BANKS.find(b=>n.includes(norm(b[1]))||n.includes(b[0]))||null};
+const fmtIn=v=>v?(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+function rCartoes(){const ym=S.month,mn=ML[+ym.slice(5)-1],L=cards(),pa=planAgg(ym);
+ $('#ccMes').textContent=mn+' de '+ym.slice(0,4);
+ const tot=L.reduce((a,c)=>a+(pa.src[c.id]||0),0),lims=L.map(c=>cardLimit(c,ym)).filter(Boolean),lt=lims.reduce((a,l)=>a+l.lim,0),fr=lims.reduce((a,l)=>a+l.free,0);
+ $('#ccTot').innerHTML=`<div class="tile"><small>Gasto nos cartões</small><b class="num">${mv(tot)}</b></div><div class="tile"><small>Limite total</small><b class="num">${lt?mv(lt):'—'}</b></div><div class="tile"><small>Disponível</small><b class="num"${fr<0?' style="color:var(--down)"':''}>${lt?mv(fr):'—'}</b></div>`;
+ $('#ccList').innerHTML=L.length?L.map(c=>{const i=S.cfg.sources.indexOf(c),b=cardBank(c),man=+((c.spent||{})[ym])||0,comp=S.tx.filter(t=>t.type==='out'&&t.src===c.id&&t.date.slice(0,7)===ym).reduce((a,t)=>a+ +t.amount,0),
+   fut=S.tx.filter(t=>t.type==='out'&&t.src===c.id&&t.date>ym+'-31').reduce((a,t)=>a+ +t.amount,0),gasto=pa.src[c.id]||0,l=cardLimit(c,ym),pc=l?Math.max(0,Math.min(100,l.used/l.lim*100)):0,
+   f=subs().find(sb=>isFatura(sb)&&sb.src===c.id);
+  return`<div class="tile ccx"><div class="cch">${b?`<span class="cclogo">${bankImg(b)}</span>`:`<span class="ico" style="background:var(--soft);color:var(--chip)"><i class="ph ph-credit-card"></i></span>`}<div class="d"><input class="ccn" data-cc="name" data-i="${i}" value="${esc(c.name)}" aria-label="Nome do cartão" maxlength="40"><span>${av(c.person||'casal',20)} ${esc(pName(c.person||'casal'))}</span></div><b class="num">${mv(gasto)}</b></div>
+   <div class="ccg"><label>Limite do cartão<input data-cc="limit" data-i="${i}" inputmode="decimal" placeholder="0,00" value="${esc(fmtIn(parseBR(String(c.limit||''))||0))}"></label><label>Gasto em ${esc(mn)}<input data-cc="spent" data-i="${i}" inputmode="decimal" placeholder="${esc(fmtIn(gasto)||'0,00')}" value="${esc(fmtIn(man))}"></label></div>
+   ${l?`<span class="limb" role="img" aria-label="${Math.round(pc)}% do limite usado"><i style="width:${pc.toFixed(1)}%;background:${pc>85?'var(--down)':'var(--chip)'}"></i></span><div class="ccl"><span>Usado ${mv(l.used)} · ${Math.round(pc)}%</span><b${l.free<0?' style="color:var(--down)"':''}>Disponível ${mv(l.free)}</b></div>`:'<p class="small mute" style="margin:8px 0 0">Informem o limite para ver quanto ainda está disponível.</p>'}
+   <p class="small mute" style="margin:8px 0 0">${man?'Valor informado por vocês.':f?'Valor da fatura "'+esc(f.name)+'" das contas fixas.':'Soma das compras lançadas neste cartão.'} Compras lançadas no mês: ${mv(comp)}${fut?' · parcelas futuras: '+mv(fut):''}.</p>
+   <div class="ccf"><label>Dono<select data-cc="person" data-i="${i}">${perOpts(c.person||'casal')}</select></label><button type="button" class="del" data-ccdel="${i}">Remover</button></div></div>`}).join(''):'<p class="empty">Nenhum cartão cadastrado ainda.</p>'}
+$('#v-cartoes').addEventListener('change',e=>{const el=e.target.closest('[data-cc]');if(!el)return;const c=S.cfg.sources[+el.dataset.i];if(!c)return;const k=el.dataset.cc,v=el.value;
+ if(k==='limit')c.limit=String(Math.max(0,parseBR(v)||0));else if(k==='spent'){c.spent=c.spent||{};const n=Math.max(0,parseBR(v)||0);if(n)c.spent[S.month]=n;else delete c.spent[S.month];const lim=addM(TODAY.slice(0,7),-24);for(const m of Object.keys(c.spent))if(m<lim)delete c.spent[m]}
+ else if(k==='name')c.name=String(v).trim().slice(0,40)||c.name;else if(k==='person')c.person=['p1','p2','casal'].includes(v)?v:'casal';saveCfg();render()});
+$('#v-cartoes').addEventListener('click',async e=>{const d=e.target.closest('[data-ccdel]');if(d){const c=S.cfg.sources[+d.dataset.ccdel];if(c&&await ask('Remover '+c.name+'?','Os lançamentos já salvos continuam, só ficam sem cartão.')){S.cfg.sources.splice(+d.dataset.ccdel,1);saveCfg();render()}return}
+ if(e.target.closest('#ccAdd')){S.cfg.sources.push({id:'s'+uid(),name:'Novo cartão',kind:'cartao',person:S.me||'casal',due:0});saveCfg();render();setTimeout(()=>{const x=$$('#ccList .ccn');const last=x[x.length-1];if(last){last.focus();last.select()}},50)}});
+function cardSpent(p,ym){const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null},hasFat=id=>{const c=S.cfg.sources.find(x=>x.id===id);return!!c&&cardTarget(c,ym)!=null};
  return planItems(ym).filter(x=>own(x.src)===p&&(hasFat(x.src)||!x.virt||x.fat)).reduce((a,x)=>a+x.amount,0)}
 function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const deco='<svg class="deco" viewBox="0 0 250 280" aria-hidden="true"><circle cx="170" cy="120" r="110" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="34"/><circle cx="170" cy="120" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="20"/></svg>';
@@ -450,7 +472,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden&&$('#modal').hidden)closeSheet();$('#notif').hidden=true}});
 
 /* navegação e render */
-const VIEWS=['inicio','agenda','analises','perfil','historico'];
+const VIEWS=['inicio','agenda','analises','cartoes','perfil','historico'];
 const cur=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)?h:'inicio'};
 function spPaint(d){const T=$('#spT');if(!T)return;if(!d){T.textContent='Gastos do mês';$('#spS').textContent='Tudo num lugar só';$('#spV').textContent='R$ 0';$('#spN').textContent='Com aviso no celular';return}
  T.textContent='Gastos de '+d.mes;$('#spS').textContent='Atualizado '+(d.dia===TODAY?'hoje':'em '+fdate(d.dia))+' às '+d.hora;$('#spV').textContent=mv(d.out);$('#spN').textContent=d.next||'Tudo pago neste mês'}
@@ -462,7 +484,7 @@ function render(){try{rSplash()}catch(e){}const v=cur();$('#mLbl').textContent=m
  $$('.ni').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(v==='historico'?'inicio':v)));
  $('#meBtn').innerHTML=av(S.me||'p1',48);rTheme();$('#bellDot').hidden=!alerts().length;
  $$('#onb [data-me]').forEach(b=>{b.innerHTML=av(b.dataset.me,32)+'Sou '+esc(pName(b.dataset.me));b.classList.toggle('last',S.me===b.dataset.me)});
- ({inicio:rInicio,agenda:rAgenda,analises:rAnalises,perfil:rPerfil,historico:rHist})[v]();if(!$('#sheet').hidden)rImp()}
+ ({inicio:rInicio,agenda:rAgenda,analises:rAnalises,cartoes:rCartoes,perfil:rPerfil,historico:rHist})[v]();if(!$('#sheet').hidden)rImp()}
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 $('#mPrev').onclick=()=>{S.month=addM(S.month,-1);render()};$('#mNext').onclick=()=>{S.month=addM(S.month,1);render()};
 const ro=new ResizeObserver(()=>drawBars());ro.observe($('#bars'));
