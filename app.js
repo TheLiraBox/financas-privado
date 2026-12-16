@@ -72,13 +72,18 @@ const billDue=(ym,day)=>nextBiz(dueDate(ym,day));
 const fdl=d=>(+d.slice(8))+' '+MS[+d.slice(5,7)-1];
 
 /* início */
+function monthPlan(ym){const c=stats(ym,S.tx),used=new Set();let fix=0;
+ for(const sb of subs()){const h=subHitTx(sb,ym);if(h&&!used.has(h.id)){used.add(h.id);fix+=+h.amount||0}else fix+=perMonth(sb)}
+ const matched=S.tx.filter(t=>used.has(t.id)).reduce((a,t)=>a+(+t.amount||0),0),vari=Math.max(0,(c.out||0)-matched);
+ let renda=c.in||0;for(const p of ['p1','p2']){const sal=+prof(p).salary||0;if(sal&&!S.tx.some(t=>t.type==='in'&&t.person===p&&t.cat==='salario'&&t.date.slice(0,7)===ym))renda+=sal}
+ const custo=fix+vari;return{custo,fix,vari,renda,sobra:renda-custo}}
 function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const deco='<svg class="deco" viewBox="0 0 250 280" aria-hidden="true"><circle cx="170" cy="120" r="110" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="34"/><circle cx="170" cy="120" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="20"/></svg>';
  const inc=p=>S.tx.filter(t=>t.type==='in'&&t.person===p&&t.date.slice(0,7)===ym).reduce((a,t)=>a+ +t.amount,0);
  const card=(p,name,small,smallV,label,val)=>`<div class="cc${p==='casal'?' photo':''}">${p==='casal'?'':deco}<div class="top"><div class="nm">${esc(name)}</div>${p==='casal'?'':av(p,44)}</div><div class="mid"><i class="ph ph-contactless-payment"></i><span>${esc(mn)}</span></div><div class="bot"><div><small>${esc(small)}</small><b class="num">${smallV}</b></div><div style="text-align:right"><small>${esc(label)}</small><span class="bv num"><button class="eye" data-eye aria-label="${S.hide?'Mostrar valores':'Esconder valores'}"><i class="ph ph-${S.hide?'eye-slash':'eye'}"></i></button>${val}</span></div></div></div>`;
- const sob=c.in-c.out-c.inv;
+ const mp=monthPlan(ym);
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
- $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Gastos do casal',mv(c.out),'Sobra do mês',mv(sob))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
+ $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Gastos do casal',mv(mp.custo),'Sobra do mês',mv(mp.sobra))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
  $('#cdots').innerHTML=[0,1,2].map(i=>`<button type="button" data-card="${i}" class="${i===S.card?'on':''}" aria-label="Cartão ${i+1} de 3" aria-current="${i===S.card}"></button>`).join('');cNavSync()}
 const paidBtn=(s,ym,sh)=>{const on=!!(S.cfg.paid||{})[s.id+'|'+ym];return`<button type="button" class="paidb${on?' on':''}" data-paid="${esc(s.id)}|${ym}" aria-pressed="${on}" aria-label="${on?'Desfazer pagamento de ':'Marcar como paga: '}${esc(s.name)}"><i class="ph ph-${on?'check-circle':'circle'}"></i>${on?'Paga · desfazer':sh?'Já paguei':'Marcar como paga'}</button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.paid,P=S.cfg.paid||(S.cfg.paid={});
@@ -429,7 +434,7 @@ const VIEWS=['inicio','agenda','analises','perfil','historico'];
 const cur=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)?h:'inicio'};
 function spPaint(d){const T=$('#spT');if(!T)return;if(!d){T.textContent='Gastos do mês';$('#spS').textContent='Tudo num lugar só';$('#spV').textContent='R$ 0';$('#spN').textContent='Com aviso no celular';return}
  T.textContent='Gastos de '+d.mes;$('#spS').textContent='Atualizado '+(d.dia===TODAY?'hoje':'em '+fdate(d.dia))+' às '+d.hora;$('#spV').textContent=mv(d.out);$('#spN').textContent=d.next||'Tudo pago neste mês'}
-function rSplash(){if(!FB.session||!S.cfgReady)return;const ym=TODAY.slice(0,7),c=stats(ym,S.tx);
+function rSplash(){if(!FB.session||!S.cfgReady)return;const ym=TODAY.slice(0,7),c={out:monthPlan(ym).custo};
  const nx=subs().filter(s=>s.cycle!=='anual'&&+s.day>0).map(s=>({s,d:billDue(ym,+s.day)})).filter(x=>!subHit(x.s,ym)).sort((a,b)=>a.d.localeCompare(b.d))[0];
  const now=new Date(),d={mes:ML[+ym.slice(5)-1].toLowerCase(),out:c.out||0,dia:TODAY,hora:pad(now.getHours())+':'+pad(now.getMinutes()),next:nx?nx.s.name+' · '+fdl(nx.d)+' · '+mv(+nx.s.value||0):''};
  spPaint(d);try{localStorage.setItem('fb.splash',JSON.stringify(d))}catch(e){}}
