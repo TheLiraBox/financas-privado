@@ -78,8 +78,8 @@ function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const card=(p,name,small,smallV,label,val)=>`<div class="cc${p==='casal'?' photo':''}">${p==='casal'?'':deco}<div class="top"><div class="nm">${esc(name)}</div>${p==='casal'?'':av(p,44)}</div><div class="mid"><i class="ph ph-contactless-payment"></i><span>${esc(mn)}</span></div><div class="bot"><div><small>${esc(small)}</small><b class="num">${smallV}</b></div><div style="text-align:right"><small>${esc(label)}</small><span class="bv num"><button class="eye" data-eye aria-label="${S.hide?'Mostrar valores':'Esconder valores'}"><i class="ph ph-${S.hide?'eye-slash':'eye'}"></i></button>${val}</span></div></div></div>`;
  const sob=c.in-c.out-c.inv;
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
- $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Recebido',mv(c.in),'Sobra do mês',mv(sob))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
- $('#cdots').innerHTML=[0,1,2].map(i=>`<span class="${i===S.card?'on':''}"></span>`).join('')}
+ $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Gastos do casal',mv(c.out),'Sobra do mês',mv(sob))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
+ $('#cdots').innerHTML=[0,1,2].map(i=>`<button type="button" data-card="${i}" class="${i===S.card?'on':''}" aria-label="Cartão ${i+1} de 3" aria-current="${i===S.card}"></button>`).join('');cNavSync()}
 const paidBtn=(s,ym,sh)=>{const on=!!(S.cfg.paid||{})[s.id+'|'+ym];return`<button type="button" class="paidb${on?' on':''}" data-paid="${esc(s.id)}|${ym}" aria-pressed="${on}" aria-label="${on?'Desfazer pagamento de ':'Marcar como paga: '}${esc(s.name)}"><i class="ph ph-${on?'check-circle':'circle'}"></i>${on?'Paga · desfazer':sh?'Já paguei':'Marcar como paga'}</button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.paid,P=S.cfg.paid||(S.cfg.paid={});
  if(P[k]){delete P[k];toast('Conta desmarcada')}else{P[k]={by:S.me,at:TODAY};toast('Conta marcada como paga')}
@@ -114,7 +114,18 @@ function rCheck(){const L=S.tx.filter(t=>!t.ok&&t.type!=='transf'&&(t.cat==='out
 $('#check').addEventListener('change',e=>{const s=e.target.closest('select');if(s)editTx(s.closest('[data-id]').dataset.id,{cat:s.value},true)});
 $('#check').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b)editTx(b.closest('[data-id]').dataset.id,{},false)});
 $('#cards').addEventListener('click',e=>{if(e.target.closest('[data-eye]')){S.hide=!S.hide;try{localStorage.setItem('fb.hide',S.hide?'1':'0')}catch(x){}render()}});
-$('#cards').addEventListener('scroll',()=>{const el=$('#cards'),i=Math.round(el.scrollLeft/(el.clientWidth||1));if(i!==S.card){S.card=i;$$('#cdots span').forEach((s,k)=>s.classList.toggle('on',k===i))}},{passive:true});
+function cNavSync(){const i=S.card||0;$$('#cdots button').forEach((s,k)=>{s.classList.toggle('on',k===i);s.setAttribute('aria-current',k===i)});const p=$('#cPrev'),n=$('#cNext');if(p)p.disabled=i<=0;if(n)n.disabled=i>=2}
+function cardIdx(){const el=$('#cards'),k=[...el.children];let b=0,bd=1e9;k.forEach((c,i)=>{const d=Math.abs(c.offsetLeft-k[0].offsetLeft-el.scrollLeft);if(d<bd){bd=d;b=i}});return b}
+function goCard(i){const el=$('#cards'),k=[...el.children];i=Math.max(0,Math.min(k.length-1,i));if(!k[i])return;el.scrollTo({left:k[i].offsetLeft-k[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});S.card=i;cNavSync()}
+$('#cards').addEventListener('scroll',()=>{const i=cardIdx();if(i!==S.card){S.card=i;cNavSync()}},{passive:true});
+$('#cPrev').onclick=()=>goCard(cardIdx()-1);$('#cNext').onclick=()=>goCard(cardIdx()+1);
+$('#cdots').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)goCard(+b.dataset.card)});
+$('#cards').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();goCard(cardIdx()+1)}else if(e.key==='ArrowLeft'){e.preventDefault();goCard(cardIdx()-1)}});
+{const el=$('#cards');let dn=null,moved=false;
+ el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button'))return;dn={x:e.clientX,s:el.scrollLeft,i:cardIdx()};moved=false});
+ addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-dn.x;if(!moved&&Math.abs(dx)>5){moved=true;el.classList.add('drag')}if(moved)el.scrollLeft=dn.s-dx});
+ addEventListener('pointerup',e=>{if(!dn)return;const dx=e.clientX-dn.x,i0=dn.i;dn=null;if(!moved)return;el.classList.remove('drag');goCard(Math.abs(dx)>40?i0+(dx<0?1:-1):i0)});
+ el.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true)}
 
 /* histórico */
 function rHist(){const fc=$('#fcat').value,fp=$('#fper').value;$('#fcat').innerHTML='<option value="">Todas as categorias</option>'+opt(cats().map(c=>[c.id,c.name]).concat([['_transf','Transferências']]),fc);$('#fper').innerHTML='<option value="">Todas as pessoas</option>'+perOpts(fp);
