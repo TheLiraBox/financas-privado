@@ -79,7 +79,7 @@ function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
  $('#cards').innerHTML=card('casal','Anderson &\nLeandro'.replace('&amp;','&'),'Recebido',mv(c.in),'Sobra do mês',mv(sob))+['p1','p2'].map(p=>card(p,fullName(p),'Recebeu',mv(inc(p)),'Gastou',mv(c.pers[p]||0))).join('');
  $('#cdots').innerHTML=[0,1,2].map(i=>`<span class="${i===S.card?'on':''}"></span>`).join('')}
-const paidBtn=(s,ym,sh)=>{const on=!!(S.cfg.paid||{})[s.id+'|'+ym];return`<button type="button" class="paidb${on?' on':''}" data-paid="${esc(s.id)}|${ym}" aria-pressed="${on}"><i class="ph ph-${on?'arrow-counter-clockwise':'check'}"></i>${on?'Desmarcar':sh?'Já paguei':'Marcar como paga'}</button>`};
+const paidBtn=(s,ym,sh)=>{const on=!!(S.cfg.paid||{})[s.id+'|'+ym];return`<button type="button" class="paidb${on?' on':''}" data-paid="${esc(s.id)}|${ym}" aria-pressed="${on}" aria-label="${on?'Desfazer pagamento de ':'Marcar como paga: '}${esc(s.name)}"><i class="ph ph-${on?'check-circle':'circle'}"></i>${on?'Paga · desfazer':sh?'Já paguei':'Marcar como paga'}</button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.paid,P=S.cfg.paid||(S.cfg.paid={});
  if(P[k]){delete P[k];toast('Conta desmarcada')}else{P[k]={by:S.me,at:TODAY};toast('Conta marcada como paga')}
  const lim=addM(TODAY.slice(0,7),-24);for(const x of Object.keys(P))if(x.split('|')[1]<lim)delete P[x];saveCfg();render()},true);
@@ -95,7 +95,7 @@ function rInicio(){const c=stats(S.month,S.tx),p=stats(addM(S.month,-1),S.tx),mn
  $('#tDue').innerHTML=nd?`<div><div style="display:flex;justify-content:space-between;gap:8px"><h3>Próximo<br>vencimento</h3>${icoTile(nd.s.kind==='conta'?'contas':'assinaturas')}</div><div class="sub">${esc(nd.s.name)} · ${fdl(nd.d)}</div></div><div><div class="amt num">${amtH(nd.s.value)}</div><span class="pill ${dueTxt(nd.d)[1]}" style="margin:8px 0 0">${dueTxt(nd.d)[0]}</span>${paidBtn(nd.s,S.month,1)}</div>`
   :`<div><h3>Próximo<br>vencimento</h3><div class="sub">${subs().length?'Tudo pago neste mês':'Cadastrem as contas fixas na Agenda'}</div></div><a class="pb lt" href="#agenda" style="min-height:40px;font-size:13px">Abrir agenda</a>`;
  rCheck();
- const P=['p1','p2','casal'];$('#who').innerHTML=P.map(x=>`<div>${av(x,48)}<span>${esc(pName(x))}</span><b class="num">${mv(c.pers[x]||0)}</b></div>`).join('');
+ const P=['p1','p2','casal'];$('#who').innerHTML=P.map(x=>`<div>${av(x,48)}<span>${x==='casal'?'Casal · total':esc(pName(x))}</span><b class="num">${mv(x==='casal'?(c.out||0):(c.pers[x]||0))}</b></div>`).join('');
  const R=S.tx.filter(t=>t.date.slice(0,7)===S.month).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0)).slice(0,6);
  $('#recent').innerHTML=R.length?R.map(txRow).join(''):'<p class="empty">Nenhuma movimentação neste mês ainda.</p>';
  const B=myBanks();$('#banks').innerHTML=B.length?B.map(bankLink).join(''):'<p class="empty">Escolham os bancos de vocês no Perfil.</p>'}
@@ -141,7 +141,7 @@ function rAgenda(){const ym=S.month,E=monthEvents(ym),ld=lastDay(ym),first=new D
  $('#aPend').textContent=mv(pend);$('#aPaid').textContent=mv(paid);$('#aInc').textContent=mv(inc);
  const dl=E.filter(e=>e.d===S.sel);$('#dayTitle').textContent=fdl(S.sel)+(S.sel===TODAY?' · hoje':'');
  const lab={ok:['paga','sf'],late:['atrasada','dn'],due:['a vencer','sf'],in:['salário','']};
- $('#dayList').innerHTML=dl.length?dl.map(e=>`<div class="ev">${e.p?av(e.p,40):icoTile(e.icon)}<div class="d"><b>${esc(e.name)}</b><span>${e.type==='in'?(e.got?'recebido':'previsto'):e.type==='ok'?(e.h?.manual?'marcada como paga':'comprovante recebido'):'aguardando pagamento'}</span>${e.s&&(!e.h||e.h.manual)?paidBtn(e.s,e.bm):''}</div><div style="text-align:right"><b class="num">${mv(e.value)}</b><br><span class="pill ${lab[e.type][1]}">${lab[e.type][0]}</span></div></div>`).join(''):'<p class="empty">Nada marcado neste dia.</p>';
+ $('#dayList').innerHTML=dl.length?dl.map(e=>`<div class="ev">${e.p?av(e.p,40):icoTile(e.icon)}<div class="d"><b>${esc(e.name)}</b><span>${e.type==='in'?(e.got?'recebido':'previsto'):e.type==='ok'?(e.h?.manual?'marcada como paga':'comprovante recebido'):'aguardando pagamento'}</span></div><div style="text-align:right"><b class="num">${mv(e.value)}</b><br><span class="pill ${lab[e.type][1]}">${lab[e.type][0]}</span></div>${e.s&&(!e.h||e.h.manual)?paidBtn(e.s,e.bm):''}</div>`).join(''):'<p class="empty">Nada marcado neste dia.</p>';
  rFix();rGcalBtn()}
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){S.sel=b.dataset.d;rAgenda()}});
 function rFix(){const L=subs().map((s,i)=>[s,i]).sort((a,b)=>(+a[0].day||40)-(+b[0].day||40)),m=subs().reduce((a,s)=>a+perMonth(s),0);$('#fxTot').textContent=mv(m)+'/mês';
