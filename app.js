@@ -38,7 +38,8 @@ const perOpts=sel=>opt([['p1',pName('p1')],['p2',pName('p2')],['casal','Casal']]
 const srcOpts=sel=>opt(S.cfg.sources.map(s=>[s.id,s.name]),sel);
 let cfgT;function saveCfg(){if(S.db&&!S.cfgReady){toast('Aguardem a sincronização terminar e tentem de novo');return}clearTimeout(cfgT);cfgT=setTimeout(async()=>{if(!S.db)return;try{await S.db.doc('cfg/main').set(JSON.parse(JSON.stringify(S.cfg)))}catch(e){toast('Não consegui salvar os ajustes. Vocês têm permissão de edição?')}},500)}
 async function putTx(t){if(S.db){await S.db.doc('tx/'+t.id).set(t)}const i=S.tx.findIndex(x=>x.id===t.id);if(i>=0)S.tx[i]=t;else S.tx.push(t)}
-async function addTxs(arr,prog){if(S.demo){S.demo=false;if(!S.db)S.tx=[]}let n=0;try{for(const t of arr){await putTx(t);n++;if(prog)prog(n,arr.length)}}catch(e){toast('Parei em '+n+' de '+arr.length+': sem permissão ou conexão');}render();return n}
+const isCard=id=>!!id&&(S.cfg.sources.find(x=>x.id===id)||{}).kind==='cartao';
+async function addTxs(arr,prog){for(const t of arr)if(t.type==='out'&&isCard(t.src))t.person='casal';if(S.demo){S.demo=false;if(!S.db)S.tx=[]}let n=0;try{for(const t of arr){await putTx(t);n++;if(prog)prog(n,arr.length)}}catch(e){toast('Parei em '+n+' de '+arr.length+': sem permissão ou conexão');}render();return n}
 async function delTx(id){const t=S.tx.find(x=>x.id===id);if(!t)return;try{if(S.db)await S.db.doc('tx/'+id).delete();S.tx=S.tx.filter(x=>x.id!==id);render();toast('Lançamento excluído',['Desfazer',async()=>{await putTx(t);render()}])}catch(e){toast('Não consegui excluir')}}
 
 /* ícones, pessoas, bancos */
@@ -225,7 +226,7 @@ function closeSheet(){$('#sheet').hidden=true;document.body.style.overflow=''}
 function rSheet(){const B=myBanks();$('#shBanks').innerHTML=B.length?`<div class="tile" style="margin-bottom:12px"><span class="small" style="font-weight:600">1. Paguem no app do banco</span><div class="banks" style="margin-top:10px">${B.map(bankLink).join('')}</div><span class="small mute">2. Voltem e mandem o comprovante aqui.</span></div>`:'';
  $('#isrc').innerHTML=srcOpts($('#isrc').value||(S.cfg.sources.find(s=>s.person===S.me&&s.kind==='conta')||{}).id);rForm();rImp()}
 function rForm(){const f=$('#addf');if(!f.date.value)f.date.value=TODAY;f.cat.innerHTML=catOpts(f.type.value,f.cat.value);f.person.innerHTML=perOpts(f.person.value||S.me||'casal');f.src.innerHTML=srcOpts(f.src.value||$('#isrc').value)}
-$('#addf').addEventListener('change',e=>{if(e.target.name==='type')rForm()});
+$('#addf').addEventListener('change',e=>{if(e.target.name==='type')rForm();if(e.target.name==='src'&&isCard(e.target.value))e.target.form.person.value='casal'});
 $('#addf').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,amount=parseBR(f.amount.value);if(!(amount>0)){toast('Informem um valor maior que zero');return}
  const t={id:'m'+uid(),date:f.date.value,desc:f.desc.value.trim().slice(0,120),amount,type:f.type.value,cat:f.type.value==='transf'?'_transf':f.cat.value,person:f.person.value,src:f.src.value,origin:'manual',ok:true,created:Date.now()};
  await addTxs([t]);S.month=t.date.slice(0,7);f.desc.value='';f.amount.value='';closeSheet();toast('Lançamento adicionado');location.hash='inicio';render()});
@@ -251,7 +252,7 @@ async function buildImp(){const I=S.imp,src=srcOf(I.src),seen={},have=new Set(S.
   if(cat==='_transf')type='transf';else if(cat){const c=catOf(cat);if(c.type==='in'&&type==='out')cat=null;else if(c.type==='out'&&type==='in')cat=rs.kind==='cartao'?'outras_r':null}
   ai=ai&&!!cat;if(!cat)cat=type==='in'?'outras_r':'outros';const key=[rs.id,r.d,v.toFixed(2),norm(desc),r.fit].join('|');seen[key]=(seen[key]||0)+1;
   const id='i'+await hash(key+'#'+seen[key]),inst=(desc.match(/(?:parc\w*\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i)||[]).slice(1,3).join('/');
-  const dup=have.has(id),maybe=!dup&&near.has(r.d+'|'+Math.abs(v).toFixed(2));I.rows.push({id,date:r.d,desc,amount:Math.abs(v),type,cat,person:r.person||rs.person||'casal',src:rs.id,inst:inst||'',origin:I.origin||'import',dup,maybe,on:!dup&&!maybe,pend:!rc&&!ai,ai})}}
+  const dup=have.has(id),maybe=!dup&&near.has(r.d+'|'+Math.abs(v).toFixed(2));I.rows.push({id,date:r.d,desc,amount:Math.abs(v),type,cat,person:isCard(rs.id)?'casal':(r.person||rs.person||'casal'),src:rs.id,inst:inst||'',origin:I.origin||'import',dup,maybe,on:!dup&&!maybe,pend:!rc&&!ai,ai})}}
 async function handleFile(f){if(!f)return;if(f.size>5e6){toast('Arquivo grande demais (máximo 5 MB)');return}
  const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
  const ofx=/OFXHEADER|<OFX>/i.test(t),raw=ofx?parseOFX(t):parseCSV(t);if(!raw.length){toast('Não encontrei lançamentos nesse arquivo. Tentem o formato OFX.');return}
@@ -451,11 +452,12 @@ const doOut=async()=>{if(!await ask('Sair desta conta?','Neste celular, o app vo
 render();
 
 /* sincronização */
+let migOn=false;async function cardMig(){if(migOn||!S.cfgReady||!S.db)return;const L=S.tx.filter(t=>t.type==='out'&&isCard(t.src)&&t.person!=='casal');if(!L.length)return;migOn=true;try{for(const t of L)await putTx({...t,person:'casal'})}catch(e){}migOn=false;render()}
 (async()=>{const db=await claude.use('db');if(!db){setStatus('Não configurado');S.cfgReady=true;return}S.db=db;
  const timer=setTimeout(()=>setStatus('Conexão lenta…'),10000);
  try{db.collection('tx').onSnapshot(snap=>{clearTimeout(timer);const arr=snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})).filter(t=>t.date&&+t.amount>0);
-   if(arr.length||!snap.metadata?.fromCache)S.tx=arr;setStatus('Sincronizado');if(!busy())render()},
+   if(arr.length||!snap.metadata?.fromCache)S.tx=arr;setStatus('Sincronizado');cardMig();if(!busy())render()},
   err=>{clearTimeout(timer);setStatus('Sem acesso aos dados');toast('Esta conta não tem acesso aos dados da família')});
-  db.doc('cfg/main').onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={...DEF(),...d}}if(s.exists||!s.metadata?.fromCache)S.cfgReady=true;if(!busy())render()},()=>{});
+  db.doc('cfg/main').onSnapshot(s=>{if(s.exists){const d=s.data();S.cfg={...DEF(),...d}}if(s.exists||!s.metadata?.fromCache)S.cfgReady=true;cardMig();if(!busy())render()},()=>{});
  }catch(e){setStatus('Modo local');S.db=null;S.cfgReady=true}})();
 }
