@@ -76,7 +76,8 @@ function monthPlan(ym){const c=stats(ym,S.tx),used=new Set();let fix=0;
  for(const sb of subs()){const h=subHitTx(sb,ym);if(h&&!used.has(h.id)){used.add(h.id);fix+=+h.amount||0}else fix+=perMonth(sb)}
  const matched=S.tx.filter(t=>used.has(t.id)).reduce((a,t)=>a+(+t.amount||0),0),vari=Math.max(0,(c.out||0)-matched);
  let renda=c.in||0;for(const p of ['p1','p2']){const sal=+prof(p).salary||0;if(sal&&!S.tx.some(t=>t.type==='in'&&t.person===p&&t.cat==='salario'&&t.date.slice(0,7)===ym))renda+=sal}
- const custo=fix+vari;return{custo,fix,vari,renda,sobra:renda-custo}}
+ let pago=c.out||0;for(const sb of subs()){const m=(S.cfg.paid||{})[sb.id+'|'+ym];if(m&&!subHitTx(sb,ym))pago+=+sb.value||0}
+ const custo=fix+vari;return{custo,fix,vari,renda,pago,sobra:renda-pago}}
 function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const deco='<svg class="deco" viewBox="0 0 250 280" aria-hidden="true"><circle cx="170" cy="120" r="110" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="34"/><circle cx="170" cy="120" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="20"/></svg>';
  const inc=p=>S.tx.filter(t=>t.type==='in'&&t.person===p&&t.date.slice(0,7)===ym).reduce((a,t)=>a+ +t.amount,0);
