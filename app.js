@@ -90,12 +90,13 @@ function monthPlan(ym){const c=stats(ym,S.tx),used=new Set();let fix=0;
  let renda=c.in||0;for(const p of ['p1','p2']){const sal=+prof(p).salary||0;if(sal&&!S.tx.some(t=>t.type==='in'&&t.person===p&&t.cat==='salario'&&t.date.slice(0,7)===ym))renda+=sal}
  let pago=c.out||0;for(const sb of subs()){const m=(S.cfg.paid||{})[sb.id+'|'+ym];if(m&&!subHitTx(sb,ym))pago+=+sb.value||0}
  const custo=planAgg(ym).out;return{custo,fix,vari,renda,pago,sobra:renda-pago}}
+function cardSpent(p,ym){const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null},hasFat=id=>subs().some(sb=>isFatura(sb)&&sb.src===id&&sb.cycle!=='anual');
+ return planItems(ym).filter(x=>own(x.src)===p&&(hasFat(x.src)||!x.virt||x.fat)).reduce((a,x)=>a+x.amount,0)}
 function rCards(){const c=stats(S.month,S.tx),ym=S.month,mn=ML[+ym.slice(5)-1];
  const deco='<svg class="deco" viewBox="0 0 250 280" aria-hidden="true"><circle cx="170" cy="120" r="110" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="34"/><circle cx="170" cy="120" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="20"/></svg>';
  const mT=S.tx.filter(t=>t.date.slice(0,7)===ym);
  const inc=p=>{const L=mT.filter(t=>t.type==='in'&&t.person===p),got=L.reduce((a,t)=>a+ +t.amount,0),sal=+prof(p).salary||0;return got+(sal&&!L.some(t=>t.cat==='salario')?sal:0)};
- const own=id=>{const x=S.cfg.sources.find(s=>s.id===id);return x&&x.kind==='cartao'?x.person:null};
- const PI=planItems(ym),hasFat=id=>subs().some(sb=>isFatura(sb)&&sb.src===id&&sb.cycle!=='anual'),spent=p=>PI.filter(x=>own(x.src)===p&&(hasFat(x.src)||!x.virt||x.fat)).reduce((a,x)=>a+x.amount,0);
+ const spent=p=>cardSpent(p,ym);
  const card=(p,name,small,smallV,label,val)=>`<div class="cc${p==='casal'?' photo':''}">${p==='casal'?'':deco}<div class="top"><div class="nm">${esc(name)}</div>${p==='casal'?'':av(p,44)}</div><div class="mid"><i class="ph ph-contactless-payment"></i><span>${esc(mn)}</span></div><div class="bot"><div><small>${esc(small)}</small><b class="num">${smallV}</b></div><div style="text-align:right"><small>${esc(label)}</small><span class="bv num"><button class="eye" data-eye aria-label="${S.hide?'Mostrar valores':'Esconder valores'}"><i class="ph ph-${S.hide?'eye-slash':'eye'}"></i></button>${val}</span></div></div></div>`;
  const mp=monthPlan(ym);
  const fullName=p=>(prof(p).full||pName(p)).trim().replace(/\s+/,'\n');
@@ -117,7 +118,7 @@ function rInicio(){const c=stats(S.month,S.tx),p=stats(addM(S.month,-1),S.tx),mn
  $('#tDue').innerHTML=nd?`<div><div style="display:flex;justify-content:space-between;gap:8px"><h3>Próximo<br>vencimento</h3>${icoTile(nd.s.kind==='conta'?'contas':'assinaturas')}</div><div class="sub">${esc(nd.s.name)} · ${fdl(nd.d)}</div></div><div><div class="amt num">${amtH(nd.s.value)}</div><span class="pill ${dueTxt(nd.d)[1]}" style="margin:8px 0 0">${dueTxt(nd.d)[0]}</span>${paidBtn(nd.s,S.month,1)}</div>`
   :`<div><h3>Próximo<br>vencimento</h3><div class="sub">${subs().length?'Tudo pago neste mês':'Cadastrem as contas fixas na Agenda'}</div></div><a class="pb lt" href="#agenda" style="min-height:40px;font-size:13px">Abrir agenda</a>`;
  rCheck();
- const P=['p1','p2','casal'];$('#who').innerHTML=P.map(x=>`<div>${av(x,48)}<span>${x==='casal'?'Casal · total':esc(pName(x))}</span><b class="num">${mv(x==='casal'?(c.out||0):(c.pers[x]||0))}</b></div>`).join('');
+ const P=['p1','p2','casal'];$('#who').innerHTML=P.map(x=>`<div>${av(x,48)}<span>${x==='casal'?'Casal · total':esc(pName(x))}</span><b class="num">${mv(x==='casal'?monthPlan(S.month).custo:cardSpent(x,S.month))}</b></div>`).join('');
  const R=S.tx.filter(t=>t.date.slice(0,7)===S.month).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0)).slice(0,6);
  $('#recent').innerHTML=R.length?R.map(txRow).join(''):'<p class="empty">Nenhuma movimentação neste mês ainda.</p>';
  const B=myBanks();$('#banks').innerHTML=B.length?B.map(bankLink).join(''):'<p class="empty">Escolham os bancos de vocês no Perfil.</p>'}
