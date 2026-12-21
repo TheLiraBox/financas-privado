@@ -1,6 +1,6 @@
 /* Finance Book · service worker: app offline, comprovantes compartilhados. Nunca guarda dados do banco. */
-const V='fb-v25';
-const SHELL=['/','/index.html','/app.js?v=25','/fb-cloud.js?v=25','/theme.js?v=25','/config.js?v=25','/fonts.css','/manifest.webmanifest','/vendor/supabase.js','/vendor/phosphor/style.css','/vendor/phosphor/Phosphor.woff2','/img/casal-onb.jpg','/icon-192.png','/icon-512.png'];
+const V='fb-v26';
+const SHELL=['/','/index.html','/app.js?v=26','/fb-cloud.js?v=26','/theme.js?v=26','/config.js?v=26','/fonts.css','/manifest.webmanifest','/vendor/supabase.js','/vendor/phosphor/style.css','/vendor/phosphor/Phosphor.woff2','/img/casal-onb.jpg','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('fb-v')&&k!==V)await caches.delete(k);await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{
